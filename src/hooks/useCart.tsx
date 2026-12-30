@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 
 export type CartItem = {
   id: string;
@@ -10,6 +10,22 @@ export type CartItem = {
   price: number;
   quantity: number;
 };
+
+export const lineKey = (row: CartItem) => JSON.stringify([row.id, row.grade, row.size]);
+const storageKey = 'induscom.cart.v1';
+
+function readCart(): CartItem[] {
+  try {
+    const rows = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(row => row && typeof row.id === 'string' &&
+      typeof row.name === 'string' && typeof row.manufacturer === 'string' &&
+      (row.grade == null || typeof row.grade === 'string') &&
+      (row.size == null || typeof row.size === 'string') &&
+      Number.isFinite(row.price) && row.price >= 0 &&
+      Number.isFinite(row.quantity) && row.quantity > 0);
+  } catch { return []; }
+}
 
 type CartContextType = {
   items: CartItem[];
@@ -24,18 +40,23 @@ type CartContextType = {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{children: ReactNode}> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(readCart);
+  useEffect(() => {
+    try { localStorage.setItem(storageKey, JSON.stringify(items)); }
+    catch { /* Storage unavailable: continue in memory. */ }
+  }, [items]);
 
   const addToCart = (item: CartItem) => {
     setItems((prevItems) => {
       const existingItemIndex = prevItems.findIndex(
-        (i) => i.id === item.id && i.grade === item.grade && i.size === item.size
+        (i) => lineKey(i) === lineKey(item)
       );
 
       if (existingItemIndex > -1) {
         // Update quantity if item already exists
         const updatedItems = [...prevItems];
-        updatedItems[existingItemIndex].quantity += item.quantity;
+        const previous = prevItems[existingItemIndex];
+        updatedItems[existingItemIndex] = { ...previous, quantity: previous.quantity + item.quantity };
         return updatedItems;
       } else {
         // Add new item
@@ -45,13 +66,13 @@ export const CartProvider: React.FC<{children: ReactNode}> = ({ children }) => {
   };
 
   const removeFromCart = (id: string) => {
-    setItems((prevItems) => prevItems.filter((item) => item.id !== id));
+    setItems((prevItems) => prevItems.filter((item) => lineKey(item) !== id));
   };
 
   const updateQuantity = (id: string, quantity: number) => {
     setItems((prevItems) =>
       prevItems.map((item) =>
-        item.id === id ? { ...item, quantity } : item
+        lineKey(item) === id ? { ...item, quantity } : item
       )
     );
   };

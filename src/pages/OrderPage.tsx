@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Trash2, Plus, Minus, Info, FileCheck } from 'lucide-react';
 import NavBar from '../components/NavBar';
 import { steelProducts, locations } from '../data/mockData';
-import { useCart } from '../hooks/useCart';
+import { lineKey, useCart } from '../hooks/useCart';
 import { toast } from 'sonner';
 
 const OrderPage = () => {
@@ -11,7 +11,7 @@ const OrderPage = () => {
   const [location, setLocation] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [showOrderSummary, setShowOrderSummary] = useState(true);
-  const [requestSent, setRequestSent] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [notes, setNotes] = useState('');
   
   const gst = totalPrice * 0.18; // 18% GST
@@ -29,42 +29,30 @@ const OrderPage = () => {
       return;
     }
     
-    // Here would normally be an API call to submit the quotation
-    setRequestSent(true);
-    toast.success("Quotation request submitted successfully", {
-      description: "Our team will contact you within 24 hours"
-    });
-  };
-
-  const resetForm = () => {
-    clearCart();
-    setLocation('');
-    setDeliveryDate('');
-    setNotes('');
-    setRequestSent(false);
+    setPreview(true);
   };
 
   return (
     <div className="min-h-screen bg-steel-background text-white pb-20">
       <div className="p-4">
-        <h1 className="text-2xl font-bold mb-1">Request Quotation</h1>
-        <p className="text-gray-400 text-sm mb-4">Get tailored pricing for your steel products</p>
+        <h1 className="text-2xl font-bold mb-1">Quotation preview</h1>
+        <p className="text-gray-400 text-sm mb-4">Demo pricing only. Requests are not sent to suppliers.</p>
         
-        {requestSent ? (
+        {preview ? (
           <div className="bg-steel-card rounded-xl p-6 flex flex-col items-center justify-center space-y-4">
             <div className="h-16 w-16 bg-steel-positive/20 rounded-full flex items-center justify-center">
               <FileCheck className="h-8 w-8 text-steel-positive" />
             </div>
-            <h2 className="text-xl font-semibold text-center">Quotation Request Sent</h2>
+            <h2 className="text-xl font-semibold text-center">Estimated quotation</h2>
             <p className="text-center text-gray-400">
-              Your quotation request has been submitted successfully. Our team will analyze your requirements and get back to you within 24 hours.
+              No request has been sent. Your cart and notes are still available.
             </p>
-            <p className="font-medium">Quotation ID: QT-{Math.floor(Math.random() * 10000)}</p>
+            <p className="font-medium">Estimated total: ₹{totalAmount.toLocaleString('en-IN')}</p>
             <button 
-              onClick={resetForm}
+              onClick={() => setPreview(false)}
               className="bg-steel-positive text-black font-bold py-2 px-4 rounded-lg hover:opacity-90 mt-4"
             >
-              Request Another Quotation
+              Back to quotation
             </button>
           </div>
         ) : (
@@ -100,7 +88,7 @@ const OrderPage = () => {
                 <div className="p-4">
                   <div className="space-y-4">
                     {items.map((item) => (
-                      <div key={`${item.id}-${item.grade}-${item.size}`} className="flex flex-col sm:flex-row gap-3 p-3 bg-steel-highlight/30 rounded-lg">
+                      <div key={lineKey(item)} className="flex flex-col sm:flex-row gap-3 p-3 bg-steel-highlight/30 rounded-lg">
                         <div className="flex-grow">
                           <div className="font-medium">{item.name}</div>
                           <div className="text-sm text-gray-400">{item.manufacturer}</div>
@@ -109,14 +97,14 @@ const OrderPage = () => {
                         </div>
                         <div className="flex items-center gap-2">
                           <button 
-                            onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
+                            onClick={() => updateQuantity(lineKey(item), Math.max(1, item.quantity - 1))}
                             className="p-1 rounded-full bg-steel-background"
                           >
                             <Minus size={16} />
                           </button>
                           <span className="text-sm w-8 text-center">{item.quantity}</span>
                           <button 
-                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                            onClick={() => updateQuantity(lineKey(item), item.quantity + 1)}
                             className="p-1 rounded-full bg-steel-background"
                           >
                             <Plus size={16} />
@@ -126,7 +114,7 @@ const OrderPage = () => {
                           <div className="font-medium">₹{(item.price * item.quantity).toLocaleString('en-IN')}</div>
                           <div className="text-xs text-gray-400">₹{item.price.toLocaleString('en-IN')} per TON</div>
                           <button 
-                            onClick={() => removeFromCart(item.id)}
+                            onClick={() => removeFromCart(lineKey(item))}
                             className="text-red-500 p-1 mt-1"
                           >
                             <Trash2 size={16} />
@@ -249,7 +237,7 @@ const OrderPage = () => {
                   disabled={!location || items.length === 0}
                   onClick={handleSubmitQuotation}
                 >
-                  Submit Quotation Request
+                  Preview estimated total
                 </button>
                 <button 
                   className="w-full bg-transparent border border-gray-600 text-white font-bold py-3 rounded-xl hover:bg-gray-800"
